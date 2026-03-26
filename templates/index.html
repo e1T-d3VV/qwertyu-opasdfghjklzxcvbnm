@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnonChat — E2EE Mesajlaşma</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ LOGIN ══════ -->
+<div id="screen-login" class="screen active">
+  <div class="login-bg">
+    <div class="login-orb orb1"></div>
+    <div class="login-orb orb2"></div>
+    <div class="login-orb orb3"></div>
+  </div>
+  <div class="login-card">
+    <div class="login-logo">
+      <span class="material-symbols-rounded">lock</span>
+    </div>
+    <h1 class="login-title">AnonChat</h1>
+    <p class="login-subtitle">Uçtan Uca Şifreli &bull; %100 Anonim</p>
+
+    <div class="login-badges">
+      <span class="badge"><span class="material-symbols-rounded">shield</span> E2EE</span>
+      <span class="badge"><span class="material-symbols-rounded">person_off</span> Anonim</span>
+      <span class="badge"><span class="material-symbols-rounded">visibility_off</span> Sunucu görmez</span>
+    </div>
+
+    <form id="login-form" class="login-form" onsubmit="handleLogin(event)">
+      <div class="input-group">
+        <span class="material-symbols-rounded input-icon">key</span>
+        <input type="password" id="login-password" placeholder="Erişim şifresi"
+               class="login-input" autocomplete="current-password" autofocus>
+        <button type="button" class="toggle-pw" onclick="togglePw()">
+          <span class="material-symbols-rounded" id="pw-eye">visibility</span>
+        </button>
+      </div>
+      <div id="login-error" class="login-error"></div>
+      <button type="submit" class="btn-login" id="btn-login">
+        <span id="login-btn-text">Giriş Yap</span>
+        <div id="login-spinner" class="spinner" style="display:none"></div>
+      </button>
+    </form>
+
+    <p class="login-note">
+      <span class="material-symbols-rounded">info</span>
+      Kimliğiniz UUID ile oluşturulur. Telefon numarası veya e-posta gerekmez.
+    </p>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ MAIN APP ══ -->
+<div id="screen-main" class="screen">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="app-brand">
+        <span class="material-symbols-rounded brand-icon">lock</span>
+        <span class="brand-name">AnonChat</span>
+      </div>
+      <button class="icon-btn" title="Profil" onclick="UI.showProfileModal()">
+        <span class="material-symbols-rounded">manage_accounts</span>
+      </button>
+    </div>
+
+    <!-- Search -->
+    <div class="sidebar-search">
+      <span class="material-symbols-rounded">search</span>
+      <input type="text" placeholder="Kullanıcı ara…" id="user-search"
+             oninput="UI.filterUsers(this.value)">
+    </div>
+
+    <!-- Rooms section -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span>Konuşmalar</span>
+      </div>
+      <div id="room-list" class="room-list"></div>
+    </div>
+
+    <!-- Users section -->
+    <div class="sidebar-section">
+      <div class="section-header">
+        <span>Kullanıcılar</span>
+        <button class="icon-btn-sm" title="Grup kur" onclick="UI.showGroupModal()">
+          <span class="material-symbols-rounded">group_add</span>
+        </button>
+      </div>
+      <div id="user-list" class="user-list"></div>
+    </div>
+
+    <!-- My identity -->
+    <div class="sidebar-footer">
+      <div class="my-avatar">
+        <span class="material-symbols-rounded">person</span>
+        <div class="online-dot"></div>
+      </div>
+      <div class="my-info">
+        <div class="my-name" id="my-display-name">—</div>
+        <div class="my-id" id="my-user-id">—</div>
+      </div>
+      <button class="icon-btn" title="Çıkış" onclick="confirmLogout()">
+        <span class="material-symbols-rounded">logout</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content">
+
+    <!-- Chat placeholder -->
+    <div id="chat-placeholder" class="chat-placeholder">
+      <div class="placeholder-icon"><span class="material-symbols-rounded">forum</span></div>
+      <h2>Konuşma seçin</h2>
+      <p>Soldaki listeden bir kullanıcıya tıklayın veya yeni grup oluşturun.</p>
+      <div class="e2ee-badge">
+        <span class="material-symbols-rounded">lock</span>
+        Tüm mesajlar uçtan uca şifrelidir
+      </div>
+    </div>
+
+    <!-- Chat area -->
+    <div id="chat-area" class="chat-area" style="display:none">
+
+      <!-- Chat header -->
+      <div class="chat-header">
+        <div class="chat-header-info">
+          <button class="icon-btn back-btn" onclick="closeChatArea()">
+            <span class="material-symbols-rounded">arrow_back</span>
+          </button>
+          <div class="chat-header-avatar" id="chat-header-avatar">?</div>
+          <div>
+            <div class="chat-header-name" id="chat-header-name">—</div>
+            <div class="chat-status" id="chat-header-status">—</div>
+          </div>
+        </div>
+        <div class="chat-header-actions" id="call-buttons">
+          <button class="icon-btn call-btn" id="btn-call" title="Sesli arama"
+                  onclick="startCall(this)">
+            <span class="material-symbols-rounded">call</span>
+          </button>
+          <button class="icon-btn call-btn" id="btn-screen" title="Ekran paylaşımı"
+                  onclick="startScreen(this)">
+            <span class="material-symbols-rounded">screen_share</span>
+          </button>
+          <div class="e2ee-indicator" title="Uçtan uca şifreli">
+            <span class="material-symbols-rounded">lock</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Messages -->
+      <div id="messages" class="messages"></div>
+
+      <!-- Typing indicator -->
+      <div id="typing-indicator" class="typing-indicator" style="display:none"></div>
+
+      <!-- Input area -->
+      <div class="message-input-area">
+        <div class="input-wrapper">
+          <textarea id="msg-input" class="msg-input" placeholder="Mesaj yazın… (Enter ile gönder)"
+                    rows="1" onkeydown="handleMsgKey(event)"
+                    oninput="handleTyping(); autoResize(this)"></textarea>
+          <button class="btn-send" onclick="sendMessage()" title="Gönder">
+            <span class="material-symbols-rounded">send</span>
+          </button>
+        </div>
+        <div class="input-hint">
+          <span class="material-symbols-rounded">lock</span> Mesajlar AES-256-GCM ile şifrelidir
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<!-- ═══════════════════════ CALL OVERLAY ══════════════════ -->
+<div id="call-overlay" class="call-overlay" style="display:none">
+
+  <!-- Incoming call -->
+  <div id="call-incoming" class="call-card" style="display:none">
+    <div class="call-avatar pulse">
+      <span class="material-symbols-rounded">person</span>
+    </div>
+    <div class="call-peer-name" id="incoming-caller-name">—</div>
+    <div class="call-type-label" id="incoming-call-type">Sesli arama</div>
+    <div class="call-actions">
+      <button class="call-btn-action reject" onclick="WebRTCManager.rejectCall()">
+        <span class="material-symbols-rounded">call_end</span>
+      </button>
+      <button class="call-btn-action accept" onclick="WebRTCManager.acceptCall()">
+        <span class="material-symbols-rounded">call</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Active call -->
+  <div id="call-active" class="call-card active-call" style="display:none">
+    <div class="call-avatar">
+      <span class="material-symbols-rounded">person</span>
+    </div>
+    <div class="call-peer-name" id="call-peer-name">—</div>
+    <div class="call-status-text" id="call-status-text">Bağlanıyor…</div>
+
+    <!-- Video/screen containers -->
+    <div class="video-area" id="call-overlay-screen">
+      <video id="remote-video" autoplay playsinline style="display:none"></video>
+      <video id="local-video" autoplay playsinline muted style="display:none"></video>
+    </div>
+
+    <div class="call-controls">
+      <button class="call-ctrl-btn" id="btn-mute" onclick="toggleMute(this)" title="Sessiz">
+        <span class="material-symbols-rounded">mic</span>
+      </button>
+      <button class="call-ctrl-btn screen-share-btn" id="btn-share" onclick="toggleShare(this)" title="Ekran paylaş">
+        <span class="material-symbols-rounded">screen_share</span>
+      </button>
+      <button class="call-ctrl-btn end-btn" onclick="WebRTCManager.endCall()" title="Kapat">
+        <span class="material-symbols-rounded">call_end</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ GROUP MODAL ═══════════════════ -->
+<div id="modal-group" class="modal-overlay" style="display:none" onclick="closeGroupModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2><span class="material-symbols-rounded">group_add</span> Yeni Grup</h2>
+      <button class="icon-btn" onclick="UI.hideGroupModal()">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="form-field">
+        <label>Grup adı</label>
+        <input type="text" id="group-name-input" placeholder="Grup adı girin…" class="form-input">
+      </div>
+      <div class="form-field">
+        <label>Üyeler</label>
+        <div id="group-member-list" class="member-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="UI.hideGroupModal()">İptal</button>
+      <button class="btn-primary" onclick="createGroup()">
+        <span class="material-symbols-rounded">check</span> Grup Oluştur
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ PROFILE MODAL ════════════════ -->
+<div id="modal-profile" class="modal-overlay" style="display:none" onclick="closeProfileModal(event)">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h2><span class="material-symbols-rounded">manage_accounts</span> Profilim</h2>
+      <button class="icon-btn" onclick="UI.hideProfileModal()">
+        <span class="material-symbols-rounded">close</span>
+      </button>
+    </div>
+    <div class="modal-body">
+      <div class="profile-avatar-big">
+        <span class="material-symbols-rounded">person</span>
+      </div>
+      <div class="form-field">
+        <label>Görünen Ad</label>
+        <input type="text" id="profile-name-input" class="form-input" placeholder="Takma ad">
+      </div>
+      <div class="form-field">
+        <label>Kimliğiniz (UUID)</label>
+        <div class="info-box" id="profile-user-id"></div>
+      </div>
+      <div class="form-field">
+        <label>Açık Anahtarınız (E2EE)</label>
+        <div class="info-box mono small" id="profile-pub-key"></div>
+      </div>
+      <div class="security-info">
+        <span class="material-symbols-rounded">shield</span>
+        <p>Özel anahtarınız sadece bu cihazda saklanır ve asla sunucuya gönderilmez.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="UI.hideProfileModal()">Kapat</button>
+      <button class="btn-primary" onclick="saveProfile()">
+        <span class="material-symbols-rounded">save</span> Kaydet
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ TOAST CONTAINER ═══════════════ -->
+<div id="toast-container" class="toast-container"></div>
+
+<!-- Audio element for remote voice -->
+<audio id="remote-audio" autoplay></audio>
+
+<!-- ═══════════════════════ SCRIPTS ═══════════════════════ -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.5/socket.io.min.js"></script>
+<script src="/static/js/crypto.js"></script>
+<script src="/static/js/webrtc.js"></script>
+<script src="/static/js/ui.js"></script>
+<script src="/static/js/app.js"></script>
+<script>
+// ──────────────────────────────────────────────
+// Event handlers (global scope for inline HTML)
+// ──────────────────────────────────────────────
+
+// Boot
+window.addEventListener("DOMContentLoaded", () => App.init());
+
+// Login
+async function handleLogin(e) {
+  e.preventDefault();
+  const pw = document.getElementById("login-password").value;
+  const btn = document.getElementById("btn-login");
+  const txt = document.getElementById("login-btn-text");
+  const spin = document.getElementById("login-spinner");
+  const err = document.getElementById("login-error");
+
+  btn.disabled = true; txt.style.display = "none"; spin.style.display = "block";
+  err.textContent = "";
+  try {
+    await App.login(pw);
+  } catch (ex) {
+    err.textContent = ex.message || "Hata oluştu";
+    btn.disabled = false; txt.style.display = "block"; spin.style.display = "none";
+  }
+}
+
+function togglePw() {
+  const inp = document.getElementById("login-password");
+  const eye = document.getElementById("pw-eye");
+  inp.type = inp.type === "password" ? "text" : "password";
+  eye.textContent = inp.type === "password" ? "visibility" : "visibility_off";
+}
+
+// Messages
+function handleMsgKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+function sendMessage() {
+  const inp = document.getElementById("msg-input");
+  App.sendMessage(inp.value);
+  inp.value = "";
+  inp.style.height = "";
+  App.sendTyping(false);
+}
+
+let typingTimeout;
+function handleTyping() {
+  App.sendTyping(true);
+  clearTimeout(typingTimeout);
+  typingTimeout = setTimeout(() => App.sendTyping(false), 2000);
+}
+
+function autoResize(el) {
+  el.style.height = "auto";
+  el.style.height = Math.min(el.scrollHeight, 120) + "px";
+}
+
+// Call controls
+function startCall(btn) {
+  const peerId = btn.getAttribute("data-peer");
+  const peerName = btn.getAttribute("data-peer-name");
+  if (!peerId) return;
+  WebRTCManager.startCall(peerId, peerName, false);
+}
+
+function startScreen(btn) {
+  const peerId = btn.getAttribute("data-peer");
+  const peerName = btn.getAttribute("data-peer-name");
+  if (!peerId) return;
+  WebRTCManager.startScreenShare(peerId, peerName);
+}
+
+function toggleMute(btn) {
+  const muted = WebRTCManager.toggleMute();
+  const icon = btn.querySelector(".material-symbols-rounded");
+  icon.textContent = muted ? "mic_off" : "mic";
+  btn.classList.toggle("active", muted);
+}
+
+function toggleShare(btn) {
+  const sharing = WebRTCManager.toggleScreenShare();
+  const icon = btn.querySelector(".material-symbols-rounded");
+  icon.textContent = sharing ? "stop_screen_share" : "screen_share";
+  btn.classList.toggle("active", sharing);
+}
+
+// Group modal
+function createGroup() {
+  const name = document.getElementById("group-name-input").value;
+  const checked = [...document.querySelectorAll("#group-member-list input:checked")];
+  if (!name.trim()) { UI.showToast("Grup adı girin", "warning"); return; }
+  if (!checked.length) { UI.showToast("En az bir üye seçin", "warning"); return; }
+  const memberIds = checked.map(c => c.value);
+  UI.hideGroupModal();
+  App.createGroup(name, memberIds)
+    .then(() => UI.showToast("Grup oluşturuldu", "success"))
+    .catch(() => UI.showToast("Grup oluşturulamadı", "error"));
+}
+
+function closeGroupModal(e) {
+  if (e.target.id === "modal-group") UI.hideGroupModal();
+}
+
+// Profile modal
+function saveProfile() {
+  const name = document.getElementById("profile-name-input").value;
+  App.changeDisplayName(name);
+  UI.hideProfileModal();
+  UI.showToast("Profil güncellendi", "success");
+}
+
+function closeProfileModal(e) {
+  if (e.target.id === "modal-profile") UI.hideProfileModal();
+}
+
+// Misc
+function closeChatArea() {
+  document.getElementById("chat-area").style.display = "none";
+  document.getElementById("chat-placeholder").style.display = "flex";
+  App.state.activeRoomId = null;
+}
+
+function confirmLogout() {
+  if (confirm("Çıkış yapmak istediğinize emin misiniz?")) App.logout();
+}
+</script>
+</body>
+</html>
